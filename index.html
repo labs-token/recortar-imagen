@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Recorte de Imágenes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .upload-section {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            font-weight: 600;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .editor-section {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .canvas-container {
+            position: relative;
+            display: inline-block;
+            margin: 0 auto;
+            max-width: 100%;
+            overflow: hidden;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        #imageCanvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .crop-area {
+            position: absolute;
+            border: 2px dashed #667eea;
+            background: rgba(102, 126, 234, 0.1);
+            cursor: move;
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #667eea;
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .handle-nw { top: -6px; left: -6px; cursor: nw-resize; }
+        .handle-ne { top: -6px; right: -6px; cursor: ne-resize; }
+        .handle-sw { bottom: -6px; left: -6px; cursor: sw-resize; }
+        .handle-se { bottom: -6px; right: -6px; cursor: se-resize; }
+        .handle-n { top: -6px; left: 50%; transform: translateX(-50%); cursor: n-resize; }
+        .handle-s { bottom: -6px; left: 50%; transform: translateX(-50%); cursor: s-resize; }
+        .handle-w { top: 50%; left: -6px; transform: translateY(-50%); cursor: w-resize; }
+        .handle-e { top: 50%; right: -6px; transform: translateY(-50%); cursor: e-resize; }
+
+        .controls {
+            text-align: center;
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 50px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-crop {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-crop:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-reset {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-download {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-download:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-new {
+            background: #8b5cf6;
+            color: white;
+        }
+
+        .btn-new:hover {
+            background: #7c3aed;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        #croppedResult {
+            display: none;
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        #croppedResult img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .result-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✂️ Editor de Recorte de Imágenes</h1>
+        
+        <div class="upload-section">
+            <input type="file" id="fileInput" accept="image/*">
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                📁 Seleccionar Imagen
+            </button>
+        </div>
+
+        <div class="editor-section" id="editorSection">
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="imageCanvas"></canvas>
+                <div class="crop-area" id="cropArea">
+                    <div class="resize-handle handle-nw"></div>
+                    <div class="resize-handle handle-n"></div>
+                    <div class="resize-handle handle-ne"></div>
+                    <div class="resize-handle handle-w"></div>
+                    <div class="resize-handle handle-e"></div>
+                    <div class="resize-handle handle-sw"></div>
+                    <div class="resize-handle handle-s"></div>
+                    <div class="resize-handle handle-se"></div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-crop" onclick="cropImage()">✂️ Recortar</button>
+                <button class="btn btn-reset" onclick="resetCrop()">🔄 Resetear</button>
+                <button class="btn btn-new" onclick="loadNewImage()">📁 Nueva Imagen</button>
+            </div>
+        </div>
+
+        <div id="croppedResult">
+            <h2 class="result-title">Imagen Recortada</h2>
+            <img id="croppedImage" alt="Imagen recortada">
+            <div class="controls">
+                <button class="btn btn-download" onclick="downloadImage()">💾 Descargar</button>
+                <button class="btn btn-new" onclick="loadNewImage()">📁 Nueva Imagen</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let canvas, ctx, img;
+        let cropX = 50, cropY = 50, cropW = 200, cropH = 200;
+        let isDragging = false;
+        let isResizing = false;
+        let resizeHandle = null;
+        let startX, startY;
+        let originalImage = null;
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    loadImage(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function loadImage(src) {
+            img = new Image();
+            img.onload = function() {
+                originalImage = src;
+                canvas = document.getElementById('imageCanvas');
+                ctx = canvas.getContext('2d');
+                
+                const maxWidth = 800;
+                const maxHeight = 600;
+                let width = img.width;
+                let height = img.height;
+
+                if (width > maxWidth) {
+                    height *= maxWidth / width;
+                    width = maxWidth;
+                }
+                if (height > maxHeight) {
+                    width *= maxHeight / height;
+                    height = maxHeight;
+                }
+
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+
+                document.getElementById('editorSection').style.display = 'block';
+                document.getElementById('croppedResult').style.display = 'none';
+
+                resetCrop();
+            };
+            img.src = src;
+        }
+
+        function resetCrop() {
+            const containerWidth = canvas.width;
+            const containerHeight = canvas.height;
+            
+            cropW = Math.min(containerWidth * 0.6, 300);
+            cropH = Math.min(containerHeight * 0.6, 300);
+            cropX = (containerWidth - cropW) / 2;
+            cropY = (containerHeight - cropH) / 2;
+            
+            updateCropArea();
+        }
+
+        function updateCropArea() {
+            const cropArea = document.getElementById('cropArea');
+            cropArea.style.left = cropX + 'px';
+            cropArea.style.top = cropY + 'px';
+            cropArea.style.width = cropW + 'px';
+            cropArea.style.height = cropH + 'px';
+        }
+
+        const cropArea = document.getElementById('cropArea');
+        
+        cropArea.addEventListener('mousedown', function(e) {
+            if (e.target.classList.contains('resize-handle')) {
+                isResizing = true;
+                resizeHandle = e.target;
+            } else if (e.target === cropArea) {
+                isDragging = true;
+            }
+            startX = e.clientX;
+            startY = e.clientY;
+            e.preventDefault();
+        });
+
+        document.addEventListener('mousemove', function(e) {
+            if (isDragging) {
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                
+                cropX = Math.max(0, Math.min(canvas.width - cropW, cropX + dx));
+                cropY = Math.max(0, Math.min(canvas.height - cropH, cropY + dy));
+                
+                updateCropArea();
+                startX = e.clientX;
+                startY = e.clientY;
+            } else if (isResizing) {
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                
+                const handle = resizeHandle.classList;
+                
+                if (handle.contains('handle-se')) {
+                    cropW = Math.max(50, Math.min(canvas.width - cropX, cropW + dx));
+                    cropH = Math.max(50, Math.min(canvas.height - cropY, cropH + dy));
+                } else if (handle.contains('handle-sw')) {
+                    const newW = Math.max(50, cropW - dx);
+                    const newX = cropX + (cropW - newW);
+                    if (newX >= 0) {
+                        cropW = newW;
+                        cropX = newX;
+                    }
+                    cropH = Math.max(50, Math.min(canvas.height - cropY, cropH + dy));
+                } else if (handle.contains('handle-ne')) {
+                    cropW = Math.max(50, Math.min(canvas.width - cropX, cropW + dx));
+                    const newH = Math.max(50, cropH - dy);
+                    const newY = cropY + (cropH - newH);
+                    if (newY >= 0) {
+                        cropH = newH;
+                        cropY = newY;
+                    }
+                } else if (handle.contains('handle-nw')) {
+                    const newW = Math.max(50, cropW - dx);
+                    const newX = cropX + (cropW - newW);
+                    if (newX >= 0) {
+                        cropW = newW;
+                        cropX = newX;
+                    }
+                    const newH = Math.max(50, cropH - dy);
+                    const newY = cropY + (cropH - newH);
+                    if (newY >= 0) {
+                        cropH = newH;
+                        cropY = newY;
+                    }
+                } else if (handle.contains('handle-n')) {
+                    const newH = Math.max(50, cropH - dy);
+                    const newY = cropY + (cropH - newH);
+                    if (newY >= 0) {
+                        cropH = newH;
+                        cropY = newY;
+                    }
+                } else if (handle.contains('handle-s')) {
+                    cropH = Math.max(50, Math.min(canvas.height - cropY, cropH + dy));
+                } else if (handle.contains('handle-w')) {
+                    const newW = Math.max(50, cropW - dx);
+                    const newX = cropX + (cropW - newW);
+                    if (newX >= 0) {
+                        cropW = newW;
+                        cropX = newX;
+                    }
+                } else if (handle.contains('handle-e')) {
+                    cropW = Math.max(50, Math.min(canvas.width - cropX, cropW + dx));
+                }
+                
+                updateCropArea();
+                startX = e.clientX;
+                startY = e.clientY;
+            }
+        });
+
+        document.addEventListener('mouseup', function() {
+            isDragging = false;
+            isResizing = false;
+            resizeHandle = null;
+        });
+
+        function cropImage() {
+            const cropCanvas = document.createElement('canvas');
+            const cropCtx = cropCanvas.getContext('2d');
+            
+            const scaleX = img.width / canvas.width;
+            const scaleY = img.height / canvas.height;
+            
+            const sourceX = cropX * scaleX;
+            const sourceY = cropY * scaleY;
+            const sourceW = cropW * scaleX;
+            const sourceH = cropH * scaleY;
+            
+            cropCanvas.width = sourceW;
+            cropCanvas.height = sourceH;
+            
+            cropCtx.drawImage(img, sourceX, sourceY, sourceW, sourceH, 0, 0, sourceW, sourceH);
+            
+            const croppedImage = document.getElementById('croppedImage');
+            croppedImage.src = cropCanvas.toDataURL('image/png');
+            
+            document.getElementById('editorSection').style.display = 'none';
+            document.getElementById('croppedResult').style.display = 'block';
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = 'imagen-recortada.png';
+            link.href = document.getElementById('croppedImage').src;
+            link.click();
+        }
+
+        function loadNewImage() {
+            document.getElementById('fileInput').value = '';
+            document.getElementById('editorSection').style.display = 'none';
+            document.getElementById('croppedResult').style.display = 'none';
+            document.getElementById('fileInput').click();
+        }
+    </script>
+</body>
+</html>
